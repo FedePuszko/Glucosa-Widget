@@ -1,0 +1,8 @@
+config.json
+build/
+dist/
+__pycache__/
+*.pyc
+*.csv
+logs/
+test_login.py
