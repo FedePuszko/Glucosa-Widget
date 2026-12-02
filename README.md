@@ -18,6 +18,11 @@ Widget para el escritorio de Windows que muestra la glucemia en tiempo real a pa
   - Salir
 - Click derecho sobre el widget lo oculta a la bandeja.
 
+## Ejemplos
+
+![Flechas de tendencia](docs/ejemplo_flechas.png)
+![Colores según el rango](docs/ejemplo_rangos.png)
+
 ## Requisitos
 
 - Windows
