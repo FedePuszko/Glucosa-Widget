@@ -1,18 +1,16 @@
-import json
-import os
 import queue
-import sys
 import threading
-import time
 import tkinter as tk
 from datetime import datetime, timedelta
-from pathlib import Path
+from tkinter import messagebox
 
+import keyring
 import pystray
 from PIL import Image, ImageDraw, ImageFont
 from pylibrelinkup import PyLibreLinkUp, APIUrl
 
 POLL_SECONDS = 60
+CREDENTIAL_RETRY_SECONDS = 300  # espera tras un error de credenciales
 STALE_MINUTES = 10
 VERY_LOW = 54
 LOW = 70
@@ -36,21 +34,166 @@ THEMES = {
 
 SHAPES = ("cuadrado", "redondo")
 
-
-def app_dir():
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).parent
-    return Path(__file__).parent
+# Identificador del servicio en el Administrador de credenciales de Windows
+KEYRING_SERVICE = "WidgetGlucemiaLibreLinkUp"
 
 
-def load_credentials():
-    cfg = app_dir() / "config.json"
-    if cfg.exists():
-        data = json.loads(cfg.read_text(encoding="utf-8"))
-        return data["email"], data["password"]
-    return os.environ["LLU_EMAIL"], os.environ["LLU_PASSWORD"]
+# ---------- CREDENCIALES ----------
+def cargar_credenciales():
+    try:
+        email = keyring.get_password(KEYRING_SERVICE, "email")
+        password = keyring.get_password(KEYRING_SERVICE, "password")
+        return email, password
+    except Exception:
+        return None, None
 
 
+def guardar_credenciales(email, password):
+    """Devuelve True si se pudo guardar en Windows, False si no."""
+    try:
+        keyring.set_password(KEYRING_SERVICE, "email", email)
+        keyring.set_password(KEYRING_SERVICE, "password", password)
+        return True
+    except Exception:
+        return False
+
+
+def borrar_credenciales():
+    # Cada entrada por separado: si falla una, la otra se borra igual
+    for clave in ("email", "password"):
+        try:
+            keyring.delete_password(KEYRING_SERVICE, clave)
+        except Exception:
+            pass
+
+
+def es_error_de_credenciales(exc):
+    """True solo si el error indica email/clave incorrectos.
+    Otros errores (sin internet, límite de intentos 430, etc.) NO cuentan."""
+    texto = str(exc).lower()
+    return (
+        "invalid login" in texto
+        or "invalid credentials" in texto
+        or type(exc).__name__ == "AuthenticationError"
+    )
+
+
+def conectar(email, password):
+    client = PyLibreLinkUp(email=email, password=password, api_url=APIUrl.LA)
+    client.authenticate()
+    patients = client.get_patients()
+    if not patients:
+        raise RuntimeError("La cuenta no tiene ningún paciente vinculado")
+    return client, patients[0]
+
+
+def validar_credenciales(email, password):
+    """Devuelve (estado, mensaje, client, patient).
+    estado: 'ok' | 'invalid' (credenciales mal) | 'error' (otro problema)."""
+    try:
+        client, patient = conectar(email, password)
+        return "ok", "", client, patient
+    except Exception as exc:
+        estado = "invalid" if es_error_de_credenciales(exc) else "error"
+        return estado, str(exc)[:150], None, None
+
+
+# ---------- VENTANA DE LOGIN ----------
+class LoginWindow:
+    """Pide email y contraseña. Al cerrarse, 'result' queda en None si se
+    cancela, o (email, password, client, patient) si el login fue válido."""
+
+    def __init__(self):
+        self.result = None
+        self._resultado = None
+
+        self.root = tk.Tk()
+        self.root.title("Configuración inicial - Glucemia")
+        self.root.geometry("340x290")
+        self.root.resizable(False, False)
+
+        bg = THEMES["dark"]["bg"]
+        fg = "#e0e0e0"
+        self.root.configure(bg=bg)
+
+        tk.Label(
+            self.root, text="Ingresá tus datos de LibreLinkUp",
+            font=("Segoe UI", 11, "bold"), bg=bg, fg=fg,
+        ).pack(pady=(16, 10))
+
+        tk.Label(self.root, text="Email:", bg=bg, fg=fg, font=("Segoe UI", 9)).pack(anchor="w", padx=30)
+        self.email_entry = tk.Entry(self.root, width=36)
+        self.email_entry.pack(padx=30, pady=(2, 8))
+
+        tk.Label(self.root, text="Contraseña:", bg=bg, fg=fg, font=("Segoe UI", 9)).pack(anchor="w", padx=30)
+        self.pass_entry = tk.Entry(self.root, width=36, show="*")
+        self.pass_entry.pack(padx=30, pady=(2, 8))
+
+        self.status_lbl = tk.Label(
+            self.root, text="", bg=bg, fg="#f77f00",
+            font=("Segoe UI", 8), wraplength=290, height=3, justify="center",
+        )
+        self.status_lbl.pack(pady=(0, 6))
+
+        self.btn = tk.Button(
+            self.root, text="Ingresar", command=self._intentar_login,
+            font=("Segoe UI", 10, "bold"), bg="#2a9d8f", fg="white",
+            activebackground="#21867a", bd=0, padx=20, pady=6,
+        )
+        self.btn.pack(pady=(0, 10))
+
+        self.root.bind("<Return>", lambda e: self._intentar_login())
+        self.email_entry.focus_set()
+        self.root.mainloop()
+
+    def _intentar_login(self):
+        if str(self.btn["state"]) == "disabled":
+            return  # ya hay una verificación en curso
+
+        email = self.email_entry.get().strip()
+        password = self.pass_entry.get()  # sin strip: la clave puede tener espacios
+
+        if not email or not password:
+            self.status_lbl.config(text="Completá todos los campos", fg="#f77f00")
+            return
+
+        self.status_lbl.config(text="Verificando credenciales...", fg="#adb5bd")
+        self.btn.config(state="disabled")
+        self._resultado = None
+
+        # La validación corre en un hilo aparte; la ventana la consulta con
+        # after() para que todo lo de tkinter ocurra en el hilo principal.
+        def worker():
+            self._resultado = (email, password) + validar_credenciales(email, password)
+
+        threading.Thread(target=worker, daemon=True).start()
+        self.root.after(150, self._revisar_resultado)
+
+    def _revisar_resultado(self):
+        if self._resultado is None:
+            self.root.after(150, self._revisar_resultado)
+            return
+
+        email, password, estado, msg, client, patient = self._resultado
+        self.btn.config(state="normal")
+
+        if estado == "ok":
+            if not guardar_credenciales(email, password):
+                messagebox.showwarning(
+                    "No se pudo guardar",
+                    "No se pudieron guardar las credenciales en Windows.\n"
+                    "Se usarán solo en esta sesión.",
+                    parent=self.root,
+                )
+            self.result = (email, password, client, patient)
+            self.root.destroy()
+        elif estado == "invalid":
+            self.status_lbl.config(text="Email o contraseña incorrectos.", fg="#d62828")
+        else:
+            self.status_lbl.config(text=f"No se pudo verificar: {msg}", fg="#f77f00")
+
+
+# ---------- RESTO DE LA APP ----------
 def trend_arrow(trend):
     if trend is None:
         return ""
@@ -129,6 +272,7 @@ def valor_hace(history, minutos, ahora_ts):
 class State:
     def __init__(self):
         self.lock = threading.Lock()
+        self.stop = threading.Event()  # para frenar el hilo de consulta
         self.value = None
         self.prev_value = None
         self.value_5min_ago = None
@@ -138,17 +282,12 @@ class State:
         self.history = []   # [(ts, value), ...]
 
 
-def fetch_loop(state):
-    email, password = load_credentials()
-    client = None
-    patient = None
-
-    while True:
+def fetch_loop(state, email, password, client=None, patient=None):
+    while not state.stop.is_set():
+        espera = POLL_SECONDS
         try:
             if client is None:
-                client = PyLibreLinkUp(email=email, password=password, api_url=APIUrl.LA)
-                client.authenticate()
-                patient = client.get_patients()[0]
+                client, patient = conectar(email, password)
 
             latest_reading = client.latest(patient_identifier=patient)
             current_val = int(latest_reading.value)
@@ -175,9 +314,14 @@ def fetch_loop(state):
         except Exception as exc:
             client = None
             with state.lock:
-                state.error = str(exc)[:80]
+                if es_error_de_credenciales(exc):
+                    # No insistir cada minuto con una clave incorrecta
+                    state.error = "Credenciales inválidas"
+                    espera = CREDENTIAL_RETRY_SECONDS
+                else:
+                    state.error = str(exc)[:80]
 
-        time.sleep(POLL_SECONDS)
+        state.stop.wait(espera)
 
 
 class Widget:
@@ -189,6 +333,8 @@ class Widget:
         self.theme = "dark"
         self.shape = "cuadrado"
         self.show_delta5 = False  # opción apagada al iniciar
+        self.logout = False       # True si se pidió cambiar credenciales
+        self._refresh_job = None
 
         self.root = tk.Tk()
         self.root.title("Glucemia")
@@ -216,6 +362,7 @@ class Widget:
                 pystray.MenuItem("Forma: cuadrado", lambda i, it: self.actions.put(("shape", "cuadrado"))),
                 pystray.MenuItem("Forma: redondo", lambda i, it: self.actions.put(("shape", "redondo"))),
                 pystray.MenuItem("Tema claro/oscuro", self._tray_theme),
+                pystray.MenuItem("Cambiar credenciales", self._tray_logout),
                 pystray.MenuItem("Salir", self._tray_quit),
             ),
         )
@@ -338,6 +485,9 @@ class Widget:
     def _tray_theme(self, icon, item):
         self.actions.put("theme")
 
+    def _tray_logout(self, icon, item):
+        self.actions.put("logout")
+
     def _tray_quit(self, icon, item):
         self.actions.put("quit")
 
@@ -353,6 +503,11 @@ class Widget:
                     self._toggle_delta5()
                 elif action == "theme":
                     self._toggle_theme()
+                elif action == "logout":
+                    borrar_credenciales()
+                    self.logout = True
+                    self.quit()
+                    return
                 elif action == "quit":
                     self.quit()
                     return
@@ -398,6 +553,7 @@ class Widget:
             self.show()
 
     def quit(self):
+        self.state.stop.set()  # frena el hilo de consulta
         self.tray.stop()
         try:
             self.root.destroy()
@@ -424,7 +580,7 @@ class Widget:
 
     # ---------- REFRESH ----------
     def refresh(self):
-        if getattr(self, "_refresh_job", None) is not None:
+        if self._refresh_job is not None:
             try:
                 self.root.after_cancel(self._refresh_job)
             except Exception:
@@ -449,7 +605,7 @@ class Widget:
             stale = age > STALE_MINUTES
             color = COLORS["stale"] if stale else color_for(value)
 
-            # Delta de 1 min (el que ya tenías)
+            # Delta de 1 min
             if error:
                 info_text = "sin conexión"
             else:
@@ -503,12 +659,33 @@ class Widget:
 
     def run(self):
         self.root.mainloop()
+        return self.logout
+
+
+def arrancar_widget(email, password, client=None, patient=None):
+    """Corre el widget. Devuelve True si se pidió cambiar credenciales."""
+    state = State()
+    threading.Thread(
+        target=fetch_loop, args=(state, email, password, client, patient), daemon=True
+    ).start()
+    return Widget(state).run()
 
 
 def main():
-    state = State()
-    threading.Thread(target=fetch_loop, args=(state,), daemon=True).start()
-    Widget(state).run()
+    while True:
+        email, password = cargar_credenciales()
+        client = patient = None
+
+        if not email or not password:
+            # No hay credenciales guardadas: pedirlas con la ventana de login
+            login = LoginWindow()
+            if not login.result:
+                return  # cerró la ventana sin ingresar
+            email, password, client, patient = login.result
+
+        cambiar_credenciales = arrancar_widget(email, password, client, patient)
+        if not cambiar_credenciales:
+            return  # "Salir": termina el programa
 
 
 if __name__ == "__main__":

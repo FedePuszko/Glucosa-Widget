@@ -1,3 +1,4 @@
 pylibrelinkup
 pystray
 pillow
+keyring
