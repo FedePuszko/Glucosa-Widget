@@ -47,6 +47,8 @@ No hace falta editar ningún archivo. La primera vez que abrís el widget:
 2. El widget comprueba que funcionen.
 3. Si son correctos, los guarda en Windows y no los vuelve a pedir.
 
+![Ventana de ingreso de credenciales](docs/ejemplo_login.png)
+
 Si Windows no puede guardarlos, el widget avisa y los usa solo hasta que lo cierres.
 
 ### Dónde se guardan las credenciales
