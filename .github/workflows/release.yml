@@ -38,14 +38,22 @@ jobs:
         shell: bash
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            v="${GITHUB_REF_NAME#v}"
           else
-            echo "version=0.0.0-dev" >> "$GITHUB_OUTPUT"
+            v="0.0.0-dev"
           fi
+          # Version numerica de 4 partes (1.2.3 -> 1.2.3.0) para los metadatos de los binarios
+          n="$(echo "$v" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || true)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "numeric=${n:-0.0.0}.0" >> "$GITHUB_OUTPUT"
+
+      - name: Generar metadatos de version
+        run: python installer/make_version_info.py "${{ steps.ver.outputs.version }}" version_info.txt
 
       - name: Compilar el .exe
         run: >
           pyinstaller --clean --onefile --noconsole --name glucosa_widget
+          --version-file version_info.txt
           --hidden-import pystray._win32
           --hidden-import keyring.backends.Windows
           glucosa_widget.py
@@ -55,7 +63,7 @@ jobs:
 
       - name: Crear el instalador
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.ver.outputs.version }}" installer\glucosa_widget.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.ver.outputs.version }}" "/DAppVersionNumeric=${{ steps.ver.outputs.numeric }}" installer\glucosa_widget.iss
 
       - name: Generar checksums
         run: |

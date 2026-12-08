@@ -6,6 +6,10 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0-dev"
 #endif
+; Version numerica de 4 partes para los metadatos del instalador (1.2.3.0)
+#ifndef AppVersionNumeric
+  #define AppVersionNumeric "0.0.0.0"
+#endif
 
 #define AppName "Glucosa Widget"
 #define AppExe "glucosa_widget.exe"
@@ -17,6 +21,13 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=Federico Puszko
 AppPublisherURL=https://github.com/FedePuszko/Glucosa-Widget
+; Metadatos del archivo del instalador (SignPath exige nombre de producto y version fijos)
+VersionInfoVersion={#AppVersionNumeric}
+VersionInfoProductVersion={#AppVersionNumeric}
+VersionInfoProductName=Glucosa-Widget
+VersionInfoCompany=Fede Puszko
+VersionInfoDescription=Instalador de Glucosa-Widget
+VersionInfoCopyright=Copyright (c) 2026 Fede Puszko
 AppSupportURL=https://github.com/FedePuszko/Glucosa-Widget/issues
 AppUpdatesURL=https://github.com/FedePuszko/Glucosa-Widget/releases
 ; Instalacion por usuario: no pide permisos de administrador
