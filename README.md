@@ -150,17 +150,11 @@ GitHub compila el `.exe`, genera el instalador con `installer/glucosa_widget.iss
 
 Para probar la compilación sin publicar nada, ejecutá el flujo a mano desde **Actions → Release → Run workflow**: los archivos quedan como *artifacts* de esa ejecución.
 
-## Política de firma de código (Code signing policy)
+## Verificación y privacidad
 
-Los ejecutables publicados en [Releases](https://github.com/FedePuszko/Glucosa-Widget/releases) se firman digitalmente.
+El instalador **no está firmado digitalmente**. Para comprobar que es el original, compará su huella con `SHA256SUMS.txt` del Release; los binarios se compilan automáticamente en GitHub Actions a partir de este código.
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- **Qué se firma:** `glucosa_widget.exe` y el instalador `GlucosaWidget-Setup-<versión>.exe`. Solo se firman binarios compilados por GitHub Actions a partir del código de este repositorio; nunca archivos subidos a mano.
-- **Roles:** autor, revisor y aprobador: [Federico Puszko](https://github.com/FedePuszko) (único mantenedor). Cada firma se aprueba manualmente.
-- **Cuenta con autenticación multifactor** en GitHub y en SignPath.
-
-## Política de privacidad
+### Política de privacidad
 
 - El programa se conecta **solo** a los servidores de Abbott (LibreLinkUp, región LA) para leer tu glucemia, usando tu email y contraseña de LibreLinkUp. No envía datos a ningún otro servidor.
 - Tu email y contraseña se guardan **localmente** en el Administrador de credenciales de Windows. No se transmiten a terceros ni se incluyen en archivos del programa.
