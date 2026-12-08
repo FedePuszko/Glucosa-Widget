@@ -28,10 +28,29 @@ Widget para el escritorio de Windows que muestra la glucemia en tiempo real a pa
 ## Requisitos
 
 - Windows
-- Python 3.9 o superior
 - Una cuenta de **seguidor de LibreLinkUp** con la invitación aceptada (conviene usar una cuenta distinta a la de otras apps que lean los mismos datos, para evitar conflictos de sesión)
+- Python 3.9 o superior, **solo** si lo ejecutás desde el código (con el instalador no hace falta)
 
 ## Instalación
+
+### Opción 1: instalador (recomendada)
+
+1. Entrá a la página de [Releases](https://github.com/FedePuszko/Glucosa-Widget/releases/latest) y descargá `GlucosaWidget-Setup-X.Y.Z.exe`.
+2. Ejecutalo y seguí los pasos. No pide permisos de administrador y no hace falta tener Python.
+3. En el asistente podés elegir si el widget **arranca con Windows** y si querés un acceso directo en el escritorio.
+4. Al terminar, abrilo. La primera vez te pide el email y la contraseña de LibreLinkUp (ver [Configuración](#configuración)).
+
+Como el instalador **no está firmado digitalmente**, Windows puede mostrar el aviso *"Windows protegió su PC"*. Es esperable en programas pequeños sin firma. Si confiás en el origen, elegí **Más información → Ejecutar de todos modos**. Para comprobar que el archivo no fue alterado, compará su huella con la del archivo `SHA256SUMS.txt` del mismo Release:
+
+```
+Get-FileHash .\GlucosaWidget-Setup-X.Y.Z.exe -Algorithm SHA256
+```
+
+Para desinstalarlo: **Configuración de Windows → Aplicaciones → Glucosa Widget**. El desinstalador no borra las credenciales guardadas. Para eliminarlas, antes de desinstalar usá **Cambiar credenciales** en el menú del ícono y cerrá la ventana sin ingresar datos.
+
+También podés bajar `glucosa_widget.exe` suelto del Release, sin instalación: se ejecuta con doble click.
+
+### Opción 2: desde el código
 
 ```
 git clone https://github.com/FedePuszko/Glucosa-Widget.git
@@ -116,7 +135,20 @@ Al principio de `glucosa_widget.py` están los valores que se pueden ajustar:
 - **`Email o contraseña incorrectos` o `Credenciales inválidas`:** revisá el email y la clave de LibreLinkUp, y la región. Probá iniciar sesión en la app LibreLinkUp con las mismas credenciales. Si cambiaste la contraseña, usá **Cambiar credenciales** en el menú del ícono.
 - **Error 430:** Abbott puede estar limitando los intentos de login. Cerrá el widget, esperá un rato y probá de nuevo una sola vez. Evitá abrir y cerrar la aplicación muchas veces seguidas.
 - **El widget muestra `--` y un error:** el mensaje aparece en la línea de abajo de la ventana. Ejecutá `python glucosa_widget.py` desde una consola para ver el detalle.
-- **Windows marca el `.exe` como sospechoso:** es un falso positivo habitual en ejecutables generados con PyInstaller. Si lo compilás vos mismo, sabés qué contiene.
+- **Windows marca el `.exe` o el instalador como sospechoso (SmartScreen o antivirus):** es un falso positivo habitual en ejecutables generados con PyInstaller y sin firma digital. Podés verificar la huella con `SHA256SUMS.txt`, o compilarlo vos mismo desde el código.
+
+## Publicar una versión (para quien mantiene el proyecto)
+
+El instalador se compila en GitHub con el flujo `.github/workflows/release.yml`. Para publicar una versión nueva, con los cambios ya subidos a `main`:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub compila el `.exe`, genera el instalador con `installer/glucosa_widget.iss` y publica un Release con `GlucosaWidget-Setup-1.0.0.exe`, `glucosa_widget.exe` y `SHA256SUMS.txt`. Se puede seguir el avance en la pestaña **Actions**.
+
+Para probar la compilación sin publicar nada, ejecutá el flujo a mano desde **Actions → Release → Run workflow**: los archivos quedan como *artifacts* de esa ejecución.
 
 ## Dependencias
 
