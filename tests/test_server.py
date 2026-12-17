@@ -147,3 +147,9 @@ def test_overlay_url():
     srv = SV.LocalServer(F.State(), lambda: {}, None, port=8765)
     assert srv.overlay_url("light", 120) == "http://127.0.0.1:8765/?theme=light&size=120"
     assert "theme=transparent" in srv.overlay_url("hack", 1)
+
+
+def test_en_windows_el_puerto_se_reserva_en_exclusiva():
+    # En Windows SO_REUSEADDR deja que dos programas compartan el puerto: no debe usarse
+    import sys
+    assert SV._ExclusiveServer.allow_reuse_address == (sys.platform != "win32")

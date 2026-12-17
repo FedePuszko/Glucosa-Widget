@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import json
 import logging
+import socket
+import sys
 import threading
 from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -174,6 +176,22 @@ class _Handler(BaseHTTPRequestHandler):
     do_POST = do_PUT = do_DELETE = do_PATCH = _not_allowed
 
 
+class _ExclusiveServer(ThreadingHTTPServer):
+    """Servidor que no comparte el puerto con otro programa.
+
+    En Windows, SO_REUSEADDR (que Python activa por defecto) permite que DOS programas escuchen
+    en el mismo puerto, y el segundo no recibe error: otro proceso podría quedarse con las
+    conexiones. Ahí se usa SO_EXCLUSIVEADDRUSE, que reserva el puerto para este servidor.
+    """
+
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self):
+        if sys.platform == "win32" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 class LocalServer:
     def __init__(self, state, get_settings, history=None, port=DEFAULT_PORT):
         self.state = state
@@ -191,7 +209,7 @@ class LocalServer:
         if self._httpd is not None:
             return True, "ya estaba activo"
         try:
-            httpd = ThreadingHTTPServer(("127.0.0.1", self.port), _Handler)
+            httpd = _ExclusiveServer(("127.0.0.1", self.port), _Handler)
         except OSError as exc:
             log.warning("No se pudo abrir el puerto %s: %s", self.port, exc)
             return False, f"No se pudo usar el puerto {self.port} (¿otro programa lo está usando?)"
