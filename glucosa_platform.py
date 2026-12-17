@@ -107,7 +107,10 @@ def set_click_through(tk_window, enabled):
 
     try:
         user32 = ctypes.windll.user32
-        hwnd = user32.GetAncestor(tk_window.winfo_id(), 2)  # GA_ROOT: la ventana de nivel superior
+        wid = tk_window.winfo_id()
+        if not isinstance(wid, int):
+            return False
+        hwnd = user32.GetAncestor(wid, 2)  # GA_ROOT: la ventana de nivel superior
         GWL_EXSTYLE, WS_EX_LAYERED, WS_EX_TRANSPARENT = -20, 0x00080000, 0x00000020
         style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
         if enabled:

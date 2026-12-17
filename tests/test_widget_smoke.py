@@ -48,6 +48,7 @@ def widget_module(monkeypatch, tmp_path):
     mod = importlib.import_module("glucosa_widget")
     # Pantalla fija de 1920x1080: el test no debe depender del monitor de quien lo corre
     monkeypatch.setattr(mod, "virtual_screen_bounds", lambda w, h: (0, 0, 1920, 1080))
+    monkeypatch.setattr(mod, "set_click_through", lambda root, on: None)
     yield mod
     sys.modules.pop("glucosa_widget", None)
 
