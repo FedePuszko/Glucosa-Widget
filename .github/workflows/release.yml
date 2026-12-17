@@ -104,7 +104,7 @@ jobs:
           Get-Content installer_output\SHA256SUMS.txt
 
       - name: Guardar los archivos de la compilacion
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: GlucosaWidget-${{ steps.ver.outputs.version }}
           path: installer_output/*
