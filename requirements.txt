@@ -1,4 +1,6 @@
-pylibrelinkup
-pystray
-pillow
-keyring
+# Versiones fijas: todas las compilaciones usan exactamente estas versiones.
+# Dependabot propone las actualizaciones (una por una, con los tests corriendo).
+pylibrelinkup==0.11.2
+pystray==0.19.5
+pillow==13.0.0
+keyring==25.7.0
