@@ -485,3 +485,35 @@ def test_dato_viejo_muestra_solo_la_antiguedad(widget_module, monkeypatch):
     w = widget_module.Widget(make_state(value=110, age_min=15), dict(DEFAULTS, caratula="ecg", show_delta5=True))
     w.refresh()
     assert seen[-1].info == "hace 15 min" and seen[-1].zone == "stale"
+
+
+def test_menu_contextual_aplica_la_opcion_despues_de_cerrarse(widget_module):
+    """Reconstruir la ventana con el menú todavía abierto deja un cuadrado blanco en Windows:
+    la opción elegida debe diferirse con root.after, no ejecutarse dentro del callback del menú."""
+    from glucosa_settings import DEFAULTS
+    w = widget_module.Widget(make_state(), dict(DEFAULTS))
+    w.root.after.reset_mock()
+    w._show_context_menu(types.SimpleNamespace(x_root=10, y_root=10))
+    menu = widget_module.tk.Menu.return_value
+    calls = [c for c in menu.add_radiobutton.call_args_list if c.kwargs.get("label") == "Terminal de fósforo"]
+    assert calls, "no se encontró la opción de la carátula en el menú"
+    w.root.after.reset_mock()
+    calls[0].kwargs["command"]()                  # el usuario elige la carátula
+    assert w.caratula == "clasica"                # todavía no se reconstruyó nada
+    delay, fn = w.root.after.call_args.args
+    assert delay > 0
+    fn()                                          # ya con el menú cerrado
+    assert w.caratula == "terminal"
+
+
+def test_reconstruir_la_ui_no_destruye_el_menu_contextual(widget_module):
+    from glucosa_settings import DEFAULTS
+    w = widget_module.Widget(make_state(), dict(DEFAULTS))
+    menu_child = mock.MagicMock()
+    menu_child.winfo_class.return_value = "Menu"
+    otro = mock.MagicMock()
+    otro.winfo_class.return_value = "Canvas"
+    w.root.winfo_children.return_value = [menu_child, otro]
+    w._build_ui()
+    menu_child.destroy.assert_not_called()
+    otro.destroy.assert_called()

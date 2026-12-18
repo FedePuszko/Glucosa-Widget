@@ -898,20 +898,34 @@ class Widget:
         )
 
     def _show_context_menu(self, event):
+        # El menú anterior ya está cerrado: se lo descarta para que no se acumulen
+        old = getattr(self, "_ctx_menu", None)
+        if old is not None:
+            try:
+                old.destroy()
+            except Exception:
+                pass
+
+        def _later(fn):
+            """Ejecuta la opción elegida DESPUÉS de que el menú se cierre. Si se reconstruye la ventana
+            mientras el menú sigue abierto, Windows deja un cuadrado en blanco hasta el próximo clic."""
+            return lambda: self.root.after(60, fn)
+
         menu = tk.Menu(self.root, tearoff=0)
-        menu.add_command(label="Ocultar", command=self.hide)
-        menu.add_command(label="Estadísticas...", command=self._open_stats)
+        self._ctx_menu = menu
+        menu.add_command(label="Ocultar", command=_later(self.hide))
+        menu.add_command(label="Estadísticas...", command=_later(self._open_stats))
 
         delta_var = tk.BooleanVar(value=self.show_delta5)
         menu.add_checkbutton(
             label="Mostrar cambio 5 min", variable=delta_var,
-            command=self._toggle_delta5,
+            command=_later(self._toggle_delta5),
         )
 
         graph_var = tk.BooleanVar(value=self.show_graph)
         menu.add_checkbutton(
             label="Mostrar gráfico (forma cuadrada)", variable=graph_var,
-            command=self._toggle_graph,
+            command=_later(self._toggle_graph),
         )
 
         for label, key, default in (
@@ -920,14 +934,14 @@ class Widget:
             ("Abrir el panel al hacer clic", "click_panel", True),
         ):
             var = tk.BooleanVar(value=bool(self.settings.get(key, default)))
-            menu.add_checkbutton(label=label, variable=var, command=lambda k=key: self._toggle_setting(k))
+            menu.add_checkbutton(label=label, variable=var, command=_later(lambda k=key: self._toggle_setting(k)))
 
         caratula_menu = tk.Menu(menu, tearoff=0)
         caratula_var = tk.StringVar(value=self.caratula)
         for c in CARATULA_NAMES:
             caratula_menu.add_radiobutton(
                 label=CARATULA_LABELS[c], value=c, variable=caratula_var,
-                command=lambda c=c: self._set_caratula(c),
+                command=_later(lambda c=c: self._set_caratula(c)),
             )
             if c == CLASSIC:
                 caratula_menu.add_separator()
@@ -938,7 +952,7 @@ class Widget:
         for s in SHAPE_NAMES:
             shape_menu.add_radiobutton(
                 label=SHAPE_LABELS[s], value=s, variable=shape_var,
-                command=lambda s=s: self._set_shape(s),
+                command=_later(lambda s=s: self._set_shape(s)),
             )
         menu.add_cascade(label="Forma (solo carátula Clásica)", menu=shape_menu)
 
@@ -947,7 +961,7 @@ class Widget:
         for t in THEME_NAMES:
             theme_menu.add_radiobutton(
                 label=THEME_LABELS[t], value=t, variable=theme_var,
-                command=lambda t=t: self._set_theme(t),
+                command=_later(lambda t=t: self._set_theme(t)),
             )
         menu.add_cascade(label="Tema (solo carátula Clásica)", menu=theme_menu)
 
@@ -955,38 +969,38 @@ class Widget:
         unit_var = tk.StringVar(value=self.unit)
         for u in UNITS:
             unit_menu.add_radiobutton(
-                label=u, value=u, variable=unit_var, command=lambda u=u: self._set_unit(u),
+                label=u, value=u, variable=unit_var, command=_later(lambda u=u: self._set_unit(u)),
             )
         menu.add_cascade(label="Unidad", menu=unit_menu)
 
         alert_menu = tk.Menu(menu, tearoff=0)
         alerts_var = tk.BooleanVar(value=bool(self.settings.get("alerts_enabled")))
-        alert_menu.add_checkbutton(label="Activar alertas", variable=alerts_var, command=self._toggle_alerts)
+        alert_menu.add_checkbutton(label="Activar alertas", variable=alerts_var, command=_later(self._toggle_alerts))
         for minutes, label in SNOOZE_CHOICES:
             alert_menu.add_command(
                 label=f"Silenciar {label} (excepto muy baja)",
-                command=lambda m=minutes: self._snooze(m),
+                command=_later(lambda m=minutes: self._snooze(m)),
             )
-        alert_menu.add_command(label="Quitar silencio", command=lambda: self._snooze(None))
-        alert_menu.add_command(label="Probar un aviso", command=self._test_alert)
+        alert_menu.add_command(label="Quitar silencio", command=_later(lambda: self._snooze(None)))
+        alert_menu.add_command(label="Probar un aviso", command=_later(self._test_alert))
         menu.add_cascade(label="Alertas", menu=alert_menu)
 
         connect_menu = tk.Menu(menu, tearoff=0)
         server_var = tk.BooleanVar(value=bool(self.server and self.server.running))
         connect_menu.add_checkbutton(
             label="Servidor local para OBS (solo esta PC)", variable=server_var,
-            command=self._toggle_server,
+            command=_later(self._toggle_server),
         )
-        connect_menu.add_command(label="Copiar dirección del overlay para OBS", command=self._copy_overlay_url)
+        connect_menu.add_command(label="Copiar dirección del overlay para OBS", command=_later(self._copy_overlay_url))
         discord_var = tk.BooleanVar(value=bool(self.settings.get("discord_enabled")))
-        connect_menu.add_checkbutton(label="Enviar a Discord", variable=discord_var, command=self._toggle_discord)
-        connect_menu.add_command(label="Configurar Discord...", command=self._open_discord)
+        connect_menu.add_checkbutton(label="Enviar a Discord", variable=discord_var, command=_later(self._toggle_discord))
+        connect_menu.add_command(label="Configurar Discord...", command=_later(self._open_discord))
         menu.add_cascade(label="OBS y Discord", menu=connect_menu)
 
         menu.add_separator()
-        menu.add_command(label="Abrir carpeta de datos y log", command=app_data_dir_open)
-        menu.add_command(label="Cambiar credenciales", command=lambda: self.actions.put("logout"))
-        menu.add_command(label="Salir", command=lambda: self.actions.put("quit"))
+        menu.add_command(label="Abrir carpeta de datos y log", command=_later(app_data_dir_open))
+        menu.add_command(label="Cambiar credenciales", command=_later(lambda: self.actions.put("logout")))
+        menu.add_command(label="Salir", command=_later(lambda: self.actions.put("quit")))
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -995,6 +1009,11 @@ class Widget:
     # ---------- CONSTRUCCIÓN DE LA UI ----------
     def _build_ui(self):
         for child in self.root.winfo_children():
+            try:
+                if child.winfo_class() == "Menu":
+                    continue          # el menú contextual se cierra solo; destruirlo abierto deja un cuadrado en blanco
+            except Exception:
+                pass
             child.destroy()
         self._theme_key = None
         if self.caratula != CLASSIC:
