@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.2.1 (en prueba)
+- Forma cuadrada de la Clásica más baja (82 px, 98 con el cambio a 5 min; antes 100 y 120): número de 28 pt y márgenes más ajustados.
+- Mantener apretado el widget ya no abre el panel; un temblor de la mano cuenta como clic.
+- El menú del clic derecho toma el foco y aplica la opción después de cerrarse (sin cuadrado blanco ni segundo clic).
+
 ## 2.2.0 (en prueba)
 - **24 carátulas** nuevas para elegir (menú → *Carátula*): Terminal de fósforo, Post-it, Synthwave, Solo número, Velocímetro, LCD de glucómetro, Semáforo, Vidrio, Vida 8-bit, Termómetro, Líquido, Flecha gigante, Aeropuerto, HUD, Plano técnico, Amanecer, Alto contraste, Tinta, Neumórfico, Ticker, AMOLED, Carita, VU-metro y ECG. La *Clásica* (la de siempre) sigue siendo la predeterminada.
 - Cada carátula trae su propia forma y su propio aviso de baja/alta. Las opciones de forma, anillo, aviso visual y gráfico siguen valiendo solo para la Clásica.

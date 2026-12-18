@@ -1,4 +1,5 @@
 import logging
+import time
 import queue
 import sys
 import webbrowser
@@ -1001,8 +1002,16 @@ class Widget:
         menu.add_command(label="Abrir carpeta de datos y log", command=_later(app_data_dir_open))
         menu.add_command(label="Cambiar credenciales", command=_later(lambda: self.actions.put("logout")))
         menu.add_command(label="Salir", command=_later(lambda: self.actions.put("quit")))
+        # En Windows, si la ventana (sin borde y siempre arriba) no tiene el foco, el primer clic sobre el
+        # menú solo lo "activa" y la opción no se aplica hasta el segundo clic. Se le da el foco antes.
+        try:
+            self.root.focus_force()
+            self.root.update_idletasks()
+        except Exception:
+            pass
         try:
             menu.tk_popup(event.x_root, event.y_root)
+            menu.focus_set()
         finally:
             menu.grab_release()
 
@@ -1032,7 +1041,7 @@ class Widget:
 
         if self.shape == "cuadrado":
             W = px(190)
-            H = px(120 if self.show_delta5 else 100)
+            H = px(98 if self.show_delta5 else 82)
             if self.show_graph:
                 H += px(50)
             if self.settings.get("visual_alert"):
@@ -1047,16 +1056,16 @@ class Widget:
                 self.banner_lbl.pack(side=tk.BOTTOM, fill=tk.X)
 
             self.top_frame = tk.Frame(self.root, bg=bg)
-            self.top_frame.pack(expand=True, pady=(px(6), 0))
+            self.top_frame.pack(expand=True, pady=(px(2), 0))
 
             self.value_lbl = tk.Label(
-                self.top_frame, text="--", font=("Segoe UI", 32, "bold"),
+                self.top_frame, text="--", font=("Segoe UI", 28, "bold"),
                 fg=COLORS["stale"], bg=bg,
             )
             self.value_lbl.pack(side=tk.LEFT, padx=(0, px(4)))
 
             self.arrow_lbl = tk.Label(
-                self.top_frame, text="", font=("Segoe UI Symbol", 20, "bold"),
+                self.top_frame, text="", font=("Segoe UI Symbol", 17, "bold"),
                 fg=COLORS["stale"], bg=bg,
             )
             self.arrow_lbl.pack(side=tk.LEFT, anchor=tk.S, pady=(0, px(4)))
@@ -1068,13 +1077,13 @@ class Widget:
                     self.root, text="", font=("Segoe UI", 10, "bold"),
                     fg=info_fg, bg=bg,
                 )
-                self.delta5_lbl.pack(pady=(0, px(2)))
+                self.delta5_lbl.pack(pady=(0, px(1)))
 
             self.info_lbl = tk.Label(
                 self.root, text="conectando...", font=("Segoe UI", 9),
                 fg=info_fg, bg=bg,
             )
-            self.info_lbl.pack(pady=(0, px(6)))
+            self.info_lbl.pack(pady=(0, px(4)))
 
             widgets = [
                 self.root, self.top_frame, self.value_lbl, self.arrow_lbl,
@@ -1596,11 +1605,21 @@ class Widget:
             pass
 
     # ---------- DRAG ----------
+    CLICK_MAX_SECONDS = 0.35   # una pulsación más larga es "agarrar" el widget, no un clic
+    DRAG_MIN_PIXELS = 4        # un temblor de la mano no cuenta como arrastre
+
     def _start_drag(self, event):
         self._dx, self._dy = event.x, event.y
         self._moved = False
+        self._press_time = time.monotonic()
+        self._press_root = (getattr(event, "x_root", None), getattr(event, "y_root", None))
 
     def _drag(self, event):
+        if not self._moved:
+            rx, ry = getattr(event, "x_root", None), getattr(event, "y_root", None)
+            px, py = self._press_root
+            if None not in (rx, ry, px, py) and abs(rx - px) < self.DRAG_MIN_PIXELS and abs(ry - py) < self.DRAG_MIN_PIXELS:
+                return
         x = self.root.winfo_x() + event.x - self._dx
         y = self.root.winfo_y() + event.y - self._dy
         self.pos_x, self.pos_y = x, y
@@ -1609,7 +1628,9 @@ class Widget:
 
     def _end_drag(self, event):
         if not self._moved:
-            if self.settings.get("click_panel", True) and (self.shape != "juego" or self.caratula != CLASSIC):
+            held = time.monotonic() - getattr(self, "_press_time", time.monotonic())
+            if held <= self.CLICK_MAX_SECONDS and self.settings.get("click_panel", True) \
+                    and (self.shape != "juego" or self.caratula != CLASSIC):
                 self._toggle_panel()
             return
         self._moved = False

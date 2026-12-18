@@ -517,3 +517,46 @@ def test_reconstruir_la_ui_no_destruye_el_menu_contextual(widget_module):
     w._build_ui()
     menu_child.destroy.assert_not_called()
     otro.destroy.assert_called()
+
+
+def _click(widget_module, w, monkeypatch, held, moved_px=0):
+    clock = [100.0]
+    monkeypatch.setattr(widget_module.time, "monotonic", lambda: clock[0])
+    opened = []
+    monkeypatch.setattr(w, "_toggle_panel", lambda: opened.append(1))
+    w._start_drag(types.SimpleNamespace(x=5, y=5, x_root=500, y_root=500))
+    if moved_px:
+        w._drag(types.SimpleNamespace(x=5, y=5, x_root=500 + moved_px, y_root=500))
+    clock[0] += held
+    w._end_drag(types.SimpleNamespace(x=5, y=5))
+    return bool(opened)
+
+
+def test_clic_corto_abre_el_panel(widget_module, monkeypatch):
+    from glucosa_settings import DEFAULTS
+    w = widget_module.Widget(make_state(), dict(DEFAULTS))
+    assert _click(widget_module, w, monkeypatch, held=0.1) is True
+
+
+def test_mantener_apretado_no_abre_el_panel(widget_module, monkeypatch):
+    from glucosa_settings import DEFAULTS
+    w = widget_module.Widget(make_state(), dict(DEFAULTS))
+    assert _click(widget_module, w, monkeypatch, held=1.0) is False
+
+
+def test_arrastrar_no_abre_el_panel_y_un_temblor_si_es_clic(widget_module, monkeypatch):
+    from glucosa_settings import DEFAULTS
+    w = widget_module.Widget(make_state(), dict(DEFAULTS))
+    assert _click(widget_module, w, monkeypatch, held=0.1, moved_px=40) is False
+    w2 = widget_module.Widget(make_state(), dict(DEFAULTS))
+    assert _click(widget_module, w2, monkeypatch, held=0.1, moved_px=2) is True
+
+
+def test_el_menu_contextual_toma_el_foco_antes_de_abrirse(widget_module):
+    from glucosa_settings import DEFAULTS
+    w = widget_module.Widget(make_state(), dict(DEFAULTS))
+    order = []
+    w.root.focus_force.side_effect = lambda *a, **k: order.append("foco")
+    widget_module.tk.Menu.return_value.tk_popup.side_effect = lambda *a, **k: order.append("menu")
+    w._show_context_menu(types.SimpleNamespace(x_root=1, y_root=1))
+    assert order[:2] == ["foco", "menu"]
