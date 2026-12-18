@@ -51,6 +51,21 @@ def color_for(value):
     return COLORS["very_high"]
 
 
+def zone_key(value):
+    """Zona de un valor (clave de COLORS): very_low, low, ok, high o very_high. Sin valor: 'none'."""
+    if value is None:
+        return "none"
+    if value < VERY_LOW:
+        return "very_low"
+    if value < LOW:
+        return "low"
+    if value <= HIGH:
+        return "ok"
+    if value <= VERY_HIGH:
+        return "high"
+    return "very_high"
+
+
 def trend_arrow(trend):
     """Flecha de tendencia. Nombres según pylibrelinkup 0.11 (Trend)."""
     if trend is None:

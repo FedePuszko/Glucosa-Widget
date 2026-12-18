@@ -83,6 +83,7 @@ jobs:
           --hidden-import pystray._win32
           --hidden-import keyring.backends.Windows
           --hidden-import PIL.ImageTk
+          --add-data "fonts;fonts"
           glucosa_widget.py
 
       - name: Instalar Inno Setup

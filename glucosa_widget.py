@@ -40,6 +40,7 @@ from glucosa_logic import (
     sparkline_points,
     split_segments,
     trend_word,
+    zone_key,
     HISTORY_HOURS,
 )
 from glucosa_platform import (
@@ -52,6 +53,7 @@ from glucosa_platform import (
     virtual_screen_bounds,
 )
 from glucosa_shapes import render_gauge, render_shape
+from glucosa_themes import CARATULA_NAMES, CLASSIC, THEME_IDS, THEME_LABELS as CARATULA_LABELS, ThemeInput, render_theme, theme_size
 from glucosa_settings import (
     REGIONS,
     SHAPE_NAMES,
@@ -713,6 +715,9 @@ class Widget:
         self.last_tray = None
         self.theme = settings["theme"]
         self.shape = settings["shape"]
+        self.caratula = settings.get("caratula", CLASSIC)
+        self._theme_key = None
+        self._theme_photo = None
         self.show_delta5 = settings["show_delta5"]
         self.show_graph = settings["show_graph"]
         self.log_readings = settings["log_readings"]
@@ -756,11 +761,16 @@ class Widget:
     def px(self, n):
         return int(round(n * self.scale))
 
+    def _short_info(self):
+        """Texto de antigüedad corto ('1m (+4)') solo en las formas chicas de la Clásica."""
+        return self.shape in ROUND_SHAPES and self.caratula == CLASSIC
+
     # ---------- AJUSTES ----------
     def _save_settings(self):
         self.settings.update(
             theme=self.theme,
             shape=self.shape,
+            caratula=self.caratula,
             show_delta5=self.show_delta5,
             show_graph=self.show_graph,
             unit=self.unit,
@@ -783,6 +793,14 @@ class Widget:
             )
             for s in SHAPE_NAMES
         ]
+        caratula_items = []
+        for c in CARATULA_NAMES:
+            caratula_items.append(pystray.MenuItem(
+                CARATULA_LABELS[c], put(("caratula", c)), radio=True,
+                checked=lambda item, c=c: self.caratula == c,
+            ))
+            if c == CLASSIC:
+                caratula_items.append(pystray.Menu.SEPARATOR)
         theme_items = [
             pystray.MenuItem(
                 THEME_LABELS[t], put(("theme", t)), radio=True,
@@ -837,7 +855,7 @@ class Widget:
             pystray.MenuItem("Mostrar / ocultar", put("toggle"), default=True),
             pystray.MenuItem("Estadísticas...", put("stats")),
             pystray.MenuItem(
-                "Mostrar cambio 5 min", put("delta5"),
+                "Mostrar cambio 5 min (carátula Clásica)", put("delta5"),
                 checked=lambda item: self.show_delta5,
             ),
             pystray.MenuItem(
@@ -856,8 +874,9 @@ class Widget:
                 "Abrir el panel al hacer clic", put(("setting", "click_panel")),
                 checked=lambda item: bool(self.settings.get("click_panel", True)),
             ),
-            pystray.MenuItem("Forma", pystray.Menu(*shape_items)),
-            pystray.MenuItem("Tema", pystray.Menu(*theme_items)),
+            pystray.MenuItem("Carátula (diseño del widget)", pystray.Menu(*caratula_items)),
+            pystray.MenuItem("Forma (solo carátula Clásica)", pystray.Menu(*shape_items)),
+            pystray.MenuItem("Tema (solo carátula Clásica)", pystray.Menu(*theme_items)),
             pystray.MenuItem("Unidad", pystray.Menu(*unit_items)),
             pystray.MenuItem("Alertas", pystray.Menu(*alert_items)),
             pystray.MenuItem("OBS y Discord", pystray.Menu(*connect_items)),
@@ -885,7 +904,7 @@ class Widget:
 
         delta_var = tk.BooleanVar(value=self.show_delta5)
         menu.add_checkbutton(
-            label="Mostrar cambio 5 min", variable=delta_var,
+            label="Mostrar cambio 5 min (carátula Clásica)", variable=delta_var,
             command=self._toggle_delta5,
         )
 
@@ -903,6 +922,17 @@ class Widget:
             var = tk.BooleanVar(value=bool(self.settings.get(key, default)))
             menu.add_checkbutton(label=label, variable=var, command=lambda k=key: self._toggle_setting(k))
 
+        caratula_menu = tk.Menu(menu, tearoff=0)
+        caratula_var = tk.StringVar(value=self.caratula)
+        for c in CARATULA_NAMES:
+            caratula_menu.add_radiobutton(
+                label=CARATULA_LABELS[c], value=c, variable=caratula_var,
+                command=lambda c=c: self._set_caratula(c),
+            )
+            if c == CLASSIC:
+                caratula_menu.add_separator()
+        menu.add_cascade(label="Carátula (diseño del widget)", menu=caratula_menu)
+
         shape_menu = tk.Menu(menu, tearoff=0)
         shape_var = tk.StringVar(value=self.shape)
         for s in SHAPE_NAMES:
@@ -910,7 +940,7 @@ class Widget:
                 label=SHAPE_LABELS[s], value=s, variable=shape_var,
                 command=lambda s=s: self._set_shape(s),
             )
-        menu.add_cascade(label="Forma", menu=shape_menu)
+        menu.add_cascade(label="Forma (solo carátula Clásica)", menu=shape_menu)
 
         theme_menu = tk.Menu(menu, tearoff=0)
         theme_var = tk.StringVar(value=self.theme)
@@ -919,7 +949,7 @@ class Widget:
                 label=THEME_LABELS[t], value=t, variable=theme_var,
                 command=lambda t=t: self._set_theme(t),
             )
-        menu.add_cascade(label="Tema", menu=theme_menu)
+        menu.add_cascade(label="Tema (solo carátula Clásica)", menu=theme_menu)
 
         unit_menu = tk.Menu(menu, tearoff=0)
         unit_var = tk.StringVar(value=self.unit)
@@ -966,6 +996,10 @@ class Widget:
     def _build_ui(self):
         for child in self.root.winfo_children():
             child.destroy()
+        self._theme_key = None
+        if self.caratula != CLASSIC:
+            self._build_caratula_ui()
+            return
 
         px = self.px
         bg = THEMES[self.theme]["bg"]
@@ -1151,6 +1185,53 @@ class Widget:
             w.bind("<ButtonRelease-1>", self._end_drag)
             w.bind("<Button-3>", self._show_context_menu)
 
+    def _build_caratula_ui(self):
+        """Ventana de una carátula: una sola imagen dibujada con Pillow sobre un canvas transparente."""
+        W, H = theme_size(self.caratula, self.scale)
+        self._apply_geometry(W, H)
+        self.root.configure(bg=TRANSPARENT_KEY, padx=0, pady=0)
+        try:
+            self.root.wm_attributes("-transparentcolor", TRANSPARENT_KEY)
+        except Exception:
+            pass
+        self.canvas = tk.Canvas(self.root, width=W, height=H, bg=TRANSPARENT_KEY, highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
+        self._canvas_size = (W, H)
+        self._theme_item = self.canvas.create_image(0, 0, anchor="nw")
+        # Estos elementos solo existen en la carátula Clásica
+        self.graph_canvas = None
+        self.banner_lbl = None
+        self.gauge_marker = None
+        self.shape_item = None
+        self.delta5_lbl = None
+        try:
+            self.root.update_idletasks()
+        except Exception:
+            pass
+        set_click_through(self.root, False)
+        for event, handler in (
+            ("<ButtonPress-1>", self._start_drag), ("<B1-Motion>", self._drag),
+            ("<ButtonRelease-1>", self._end_drag), ("<Button-3>", self._show_context_menu),
+        ):
+            self.canvas.bind(event, handler)
+
+    def _draw_caratula(self, ti):
+        """Dibuja la carátula elegida. Si falla, vuelve sola a la Clásica (el valor nunca queda sin mostrarse)."""
+        key = (self.caratula, ti, self.scale)
+        if key == self._theme_key:
+            return True
+        try:
+            image = render_theme(self.caratula, ti, self.scale)
+            self._theme_photo = ImageTk.PhotoImage(image)   # hay que conservar la referencia
+            self.canvas.itemconfig(self._theme_item, image=self._theme_photo)
+            self._theme_key = key
+            return True
+        except Exception:
+            log.exception("No se pudo dibujar la carátula %s; se vuelve a la Clásica", self.caratula)
+            self.caratula = CLASSIC
+            self._build_ui()
+            return False
+
     def _apply_geometry(self, width, height):
         """Coloca la ventana, asegurando que quede dentro de la pantalla (por si se
         desconectó un monitor o cambió la resolución desde la última vez)."""
@@ -1167,6 +1248,8 @@ class Widget:
                     self._set_shape(action[1])
                 elif isinstance(action, tuple) and action[0] == "theme":
                     self._set_theme(action[1])
+                elif isinstance(action, tuple) and action[0] == "caratula":
+                    self._set_caratula(action[1])
                 elif action == "toggle":
                     self.toggle()
                 elif action == "delta5":
@@ -1261,6 +1344,17 @@ class Widget:
             ):
                 return
         self.shape = shape
+        self._banner_key = None
+        self._ring_color = None
+        self._build_ui()
+        self.refresh()
+        self._save_settings()
+        self._update_tray_menu()
+
+    def _set_caratula(self, caratula):
+        if caratula == self.caratula or caratula not in CARATULA_NAMES:
+            return
+        self.caratula = caratula
         self._banner_key = None
         self._ring_color = None
         self._build_ui()
@@ -1496,7 +1590,7 @@ class Widget:
 
     def _end_drag(self, event):
         if not self._moved:
-            if self.settings.get("click_panel", True) and self.shape != "juego":
+            if self.settings.get("click_panel", True) and (self.shape != "juego" or self.caratula != CLASSIC):
                 self._toggle_panel()
             return
         self._moved = False
@@ -1556,13 +1650,13 @@ class Widget:
 
             if error:
                 # El valor sigue visible (con su antigüedad), pero se avisa del problema
-                if self.shape in ROUND_SHAPES:
+                if self._short_info():
                     info_text = error
                 else:
                     info_text = f"{error} · {int(age)} min"
             else:
                 diff_str = format_delta(prev_value, value, self.unit)
-                if self.shape in ROUND_SHAPES:
+                if self._short_info():
                     info_text = f"{int(age)}m{diff_str}"
                 else:
                     info_text = f"hace {int(age)} min{diff_str}"
@@ -1582,7 +1676,22 @@ class Widget:
             cfg = config_from_settings(self.settings)
             banner = alert_banner(value, arrow, age, cfg.urgent_low, cfg.low, cfg.high)
 
-        if self.shape == "cuadrado":
+        drawn = False
+        if self.caratula != CLASSIC:
+            stale_now = value is not None and age is not None and age > STALE_MINUTES
+            zone = "none" if value is None else ("stale" if stale_now else zone_key(value))
+            ti = ThemeInput(
+                value_text=value_text, arrow=arrow or "", zone=zone, color=color, value=value,
+                delta5=delta5_text, info=info_text, unit=self.unit,
+                history=tuple(history), now_ts=ts if value is not None else None,
+            )
+            drawn = self._draw_caratula(ti)
+            if not drawn:
+                self.refresh()   # la carátula falló: se redibuja enseguida en la Clásica
+                return
+        if drawn:
+            pass
+        elif self.shape == "cuadrado":
             self.value_lbl.config(text=value_text, fg=color)
             self.arrow_lbl.config(text=arrow, fg=color)
             if self.delta5_lbl is not None:

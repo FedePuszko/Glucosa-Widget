@@ -48,6 +48,7 @@ def widget_module(monkeypatch, tmp_path):
     mod = importlib.import_module("glucosa_widget")
     # Pantalla fija de 1920x1080: el test no debe depender del monitor de quien lo corre
     monkeypatch.setattr(mod, "virtual_screen_bounds", lambda w, h: (0, 0, 1920, 1080))
+    # Con tk simulado no hay ventana real: nunca se toca la API de Windows en los tests
     monkeypatch.setattr(mod, "set_click_through", lambda root, on: None)
     yield mod
     sys.modules.pop("glucosa_widget", None)
@@ -391,3 +392,63 @@ def test_interruptores_nuevos_guardan_el_ajuste(widget_module):
         w.actions.put(("setting", key))
         w._process_actions()
         assert bool(w.settings[key]) is (not before)
+
+
+# ---------------- carátulas ----------------
+def test_clasica_es_la_de_siempre_por_defecto(widget_module):
+    from glucosa_settings import DEFAULTS
+    assert DEFAULTS["caratula"] == "clasica"
+    w = widget_module.Widget(make_state(value=187), dict(DEFAULTS))
+    assert w.caratula == "clasica"
+    w.refresh()
+    calls = [c for c in w.value_lbl.config.call_args_list if "text" in c.kwargs]
+    assert calls[-1].kwargs["text"] == "187"
+
+
+def test_todas_las_caratulas_construyen_y_refrescan(widget_module):
+    from glucosa_settings import DEFAULTS
+    from glucosa_themes import THEME_IDS
+    for theme_id in THEME_IDS:
+        for state in (make_state(), make_state(value=55), make_state(age_min=15), F.State()):
+            w = widget_module.Widget(state, dict(DEFAULTS, caratula=theme_id))
+            w.refresh()
+            assert w.caratula == theme_id, f"{theme_id} cayó a Clásica sin motivo"
+
+
+def test_la_caratula_recibe_el_valor_del_estado_sin_tocarlo(widget_module, monkeypatch):
+    from glucosa_settings import DEFAULTS
+    seen = []
+    real = widget_module.render_theme
+    monkeypatch.setattr(widget_module, "render_theme", lambda tid, ti, scale: (seen.append(ti), real(tid, ti, scale))[1])
+    w = widget_module.Widget(make_state(value=187), dict(DEFAULTS, caratula="neumorfico"))
+    w.refresh()
+    ti = seen[-1]
+    assert ti.value_text == "187" and ti.value == 187 and ti.zone == "high"
+    old = widget_module.Widget(make_state(value=110, age_min=15), dict(DEFAULTS, caratula="neumorfico"))
+    old.refresh()
+    assert seen[-1].zone == "stale" and seen[-1].value_text == "110"
+
+
+def test_si_una_caratula_falla_vuelve_a_clasica(widget_module, monkeypatch):
+    from glucosa_settings import DEFAULTS
+
+    def boom(*a, **k):
+        raise RuntimeError("falla de dibujo")
+
+    monkeypatch.setattr(widget_module, "render_theme", boom)
+    w = widget_module.Widget(make_state(value=187), dict(DEFAULTS, caratula="synthwave"))
+    w.refresh()
+    assert w.caratula == "clasica"
+    calls = [c for c in w.value_lbl.config.call_args_list if "text" in c.kwargs]
+    assert calls and calls[-1].kwargs["text"] == "187"   # la glucemia se sigue viendo
+
+
+def test_cambiar_y_guardar_caratula(widget_module):
+    from glucosa_settings import DEFAULTS, load_settings
+    w = widget_module.Widget(make_state(), dict(DEFAULTS))
+    w.actions.put(("caratula", "terminal"))
+    w._process_actions()
+    assert w.caratula == "terminal" and load_settings()["caratula"] == "terminal"
+    w.actions.put(("caratula", "clasica"))
+    w._process_actions()
+    assert w.caratula == "clasica" and load_settings()["caratula"] == "clasica"

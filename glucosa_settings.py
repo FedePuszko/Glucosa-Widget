@@ -13,6 +13,7 @@ SETTINGS_FILE = "config.json"
 
 THEME_NAMES = ("dark", "light")
 SHAPE_NAMES = ("cuadrado", "redondo", "pildora", "juego")
+from glucosa_themes import CARATULA_NAMES  # noqa: E402  ("clasica" + las demás carátulas)
 
 # código -> nombre para mostrar. AUTO empieza en Latinoamérica y sigue la redirección de Abbott.
 REGIONS = {
@@ -34,6 +35,7 @@ REGIONS = {
 DEFAULTS = {
     "theme": "dark",
     "shape": "cuadrado",
+    "caratula": "clasica",
     "show_delta5": False,
     "show_graph": False,
     "unit": MGDL,
@@ -94,6 +96,8 @@ def sanitize(raw):
         data["theme"] = raw["theme"]
     if raw.get("shape") in SHAPE_NAMES:
         data["shape"] = raw["shape"]
+    if raw.get("caratula") in CARATULA_NAMES:
+        data["caratula"] = raw["caratula"]
     if isinstance(raw.get("show_delta5"), bool):
         data["show_delta5"] = raw["show_delta5"]
     if raw.get("unit") in UNITS:

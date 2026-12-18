@@ -65,6 +65,14 @@ Un clic corto sobre el widget (sin arrastrar) abre un panel con el valor actual,
 
   ![Aviso visual](docs/img/widget-aviso-visual.png)
 
+### Carátulas
+
+Menú → *Carátula*: 24 diseños para elegir (más la *Clásica*, que es la de siempre). Todos muestran el valor, la flecha de tendencia, el **cambio a 5 minutos** y la antigüedad de la lectura, y con datos viejos se ven en gris. Cada carátula trae su propia forma, así que las opciones de forma, anillo, aviso visual y gráfico aplican solo a la Clásica.
+
+![Carátulas](docs/img/caratulas.png)
+
+Las carátulas solo dibujan lo que el widget ya calculó: no tocan la lectura. Si alguna fallara al dibujar, el widget vuelve solo a la Clásica. Usan fuentes libres incluidas en la carpeta `fonts` (licencia SIL OFL).
+
 ### Modo juego
 
 Menú → *Forma* → *Modo juego*: solo el número con contorno, sobre lo que tengas abierto, y **los clics atraviesan el widget**, así que no estorba. Como no se puede tocar con el mouse, para cambiar de forma o salir del modo usá el menú del ícono de la bandeja (junto al reloj) → *Forma*.
@@ -261,7 +269,8 @@ El instalador **no está firmado digitalmente**. Para comprobar que es el origin
 
 - [pylibrelinkup](https://pypi.org/project/pylibrelinkup/): cliente no oficial de LibreLinkUp
 - [pystray](https://pypi.org/project/pystray/): ícono en la bandeja del sistema
-- [Pillow](https://pypi.org/project/pillow/): generación del ícono
+- [Pillow](https://pypi.org/project/pillow/): generación del ícono y de las formas y carátulas
+- Fuentes libres (SIL OFL) en `fonts/`: Poppins, Anton, Archivo Black, Crimson Text, Anonymous Pro y Comic Relief
 - [keyring](https://pypi.org/project/keyring/): guarda las credenciales en Windows
 - tkinter, incluido con Python en Windows
 

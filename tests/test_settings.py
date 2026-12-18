@@ -64,3 +64,10 @@ def test_clamp_position():
     assert S.clamp_position(-300, -50, 190, 100, bounds) == (0, 0)
     # monitor secundario a la izquierda
     assert S.clamp_position(-1000, 10, 190, 100, (-1920, 0, 3840, 1080)) == (-1000, 10)
+
+
+def test_caratula_valida_se_conserva_e_invalida_vuelve_a_clasica():
+    from glucosa_settings import DEFAULTS, sanitize
+    assert sanitize(dict(DEFAULTS, caratula="ecg"))["caratula"] == "ecg"
+    assert sanitize(dict(DEFAULTS, caratula="inventada"))["caratula"] == "clasica"
+    assert sanitize(dict(DEFAULTS, caratula=None))["caratula"] == "clasica"

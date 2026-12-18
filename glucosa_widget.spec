@@ -5,7 +5,7 @@ a = Analysis(
     ['glucosa_widget.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[('fonts', 'fonts')],
     hiddenimports=['pystray._win32', 'keyring.backends.Windows', 'PIL.ImageTk'],
     hookspath=[],
     hooksconfig={},
