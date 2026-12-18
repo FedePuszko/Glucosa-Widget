@@ -3,7 +3,8 @@
 ## 2.2.0 (en prueba)
 - **24 carátulas** nuevas para elegir (menú → *Carátula*): Terminal de fósforo, Post-it, Synthwave, Solo número, Velocímetro, LCD de glucómetro, Semáforo, Vidrio, Vida 8-bit, Termómetro, Líquido, Flecha gigante, Aeropuerto, HUD, Plano técnico, Amanecer, Alto contraste, Tinta, Neumórfico, Ticker, AMOLED, Carita, VU-metro y ECG. La *Clásica* (la de siempre) sigue siendo la predeterminada.
 - Cada carátula trae su propia forma y su propio aviso de baja/alta. Las opciones de forma, anillo, aviso visual y gráfico siguen valiendo solo para la Clásica.
-- **Todas muestran el cambio a 5 minutos** (por ejemplo "+8 (5 min)") cuando hay dato, además de la hora/antigüedad de la lectura. Con datos viejos se ven en gris.
+- **Lectura más clara en todas (Clásica incluida):** primero el cambio y después el tiempo. `▲ +8 / 5 min` (cambio en 5 minutos, con el triángulo dibujado como vector) y debajo `+4 · hace 1 min` (cambio de la última lectura y su antigüedad). Con dato viejo, en gris y solo `hace 14 min`.
+- **El cambio a 5 min es opcional en cualquier carátula:** se prende y apaga con *Mostrar cambio 5 min* del menú (apagado por defecto). La línea de antigüedad se ve siempre.
 - El panel al hacer clic y el arrastre funcionan igual en todas.
 - Se incluyen **fuentes libres** (Poppins, Anton, Archivo Black, Crimson Text, Anonymous Pro y Comic Relief, licencia SIL OFL) dentro del instalador (+1,8 MB). Licencias en la carpeta `fonts`.
 - Seguridad: una carátula solo **dibuja** el valor, la flecha y los colores que ya calculó el widget; no calcula ni modifica la glucemia. Si una carátula falla al dibujar, el widget vuelve solo a la Clásica y el número sigue visible.

@@ -65,3 +65,24 @@ def format_delta5(value, value_5min_ago, unit=MGDL):
     if value is None or value_5min_ago is None:
         return ""
     return f"{_diff_text(_diff(value_5min_ago, value, unit), unit)} (5 min)"
+
+
+def format_change5(value, value_5min_ago, unit=MGDL):
+    """Cambio en 5 min con el sentido primero: '▲ +8 / 5 min', '▼ -15 / 5 min', '= / 5 min' o ''.
+    El triángulo se dibuja como vector en las carátulas (no depende de la fuente)."""
+    if value is None or value_5min_ago is None:
+        return ""
+    diff = _diff(value_5min_ago, value, unit)
+    text = _diff_text(diff, unit)
+    if text == "=":
+        return "= / 5 min"
+    return f"{'▲' if diff > 0 else '▼'} {text} / 5 min"
+
+
+def format_last(age_min, prev_value, value, unit=MGDL, short=False, with_delta=True):
+    """Línea de la última lectura, el cambio primero y el tiempo después: '+4 · hace 1 min'.
+    Sin lectura anterior (o con dato viejo, with_delta=False) queda solo 'hace 1 min'."""
+    ago = f"{int(age_min)}m" if short else f"hace {int(age_min)} min"
+    if not with_delta or prev_value is None or value is None:
+        return ago
+    return f"{_diff_text(_diff(prev_value, value, unit), unit)} · {ago}"

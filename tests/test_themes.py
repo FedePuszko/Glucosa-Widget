@@ -10,7 +10,7 @@ import glucosa_canvas as C  # noqa: E402
 import glucosa_fonts as FONTS  # noqa: E402
 import glucosa_logic as L  # noqa: E402
 import glucosa_themes as T  # noqa: E402
-from glucosa_units import MGDL, MMOL, format_delta5, format_value  # noqa: E402
+from glucosa_units import MGDL, MMOL, format_change5, format_last, format_value  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 17, 22, 0)
 KEY = (1, 2, 3)
@@ -29,7 +29,8 @@ def make(value, arrow="↗", prev5=None, unit=MGDL, stale=False, none=False, age
     series = [value - 4, value - 2, value - 1, value]
     return T.ThemeInput(
         value_text=format_value(value, unit), arrow=arrow, zone=zone, color=color, value=value,
-        delta5=format_delta5(value, prev5, unit), info=f"hace {age} min (+4)", unit=unit,
+        delta5=format_change5(value, prev5, unit),
+        info=format_last(age, value - 4, value, unit, with_delta=not stale), unit=unit,
         history=hist(series), now_ts=NOW,
     )
 
@@ -123,7 +124,7 @@ def test_siempre_muestra_la_antiguedad(theme_id, case, recorder):
 @pytest.mark.parametrize("theme_id", T.THEME_IDS)
 def test_muestra_el_cambio_a_5_minutos(theme_id, recorder):
     ti = CASES["rango"]
-    assert ti.delta5 == "+8 (5 min)"
+    assert ti.delta5 == "▲ +8 / 5 min"
     T.render_theme(theme_id, ti, 1.0)
     assert any(ti.delta5 in s for s in recorder), f"{theme_id}: no muestra el cambio a 5 minutos"
 
@@ -191,7 +192,7 @@ def test_dato_viejo_se_ve_distinto_a_uno_fresco():
 
 
 def test_historial_vacio_o_sin_hora_no_rompe():
-    ti = T.ThemeInput("112", "↗", "ok", L.COLORS["ok"], 112, "+8 (5 min)", "hace 1 min", MGDL, (), None)
+    ti = T.ThemeInput("112", "↗", "ok", L.COLORS["ok"], 112, "▲ +8 / 5 min", "+4 · hace 1 min", MGDL, (), None)
     for theme_id in T.THEME_IDS:
         T.render_theme(theme_id, ti, 1.0)
 
@@ -234,3 +235,29 @@ def test_flecha_desconocida_no_dibuja():
     cv = C.Cv(60, 60, 2)
     assert cv.arrow(30, 30, 30, "?", "#ffffff") is False
     assert cv.im.getbbox() is None
+
+
+def test_el_triangulo_se_dibuja_como_vector_en_ambos_sentidos():
+    for glyph in ("▲", "▼"):
+        cv = C.Cv(120, 30, 3)
+        size = cv.text((60, 15), f"{glyph} +8 / 5 min", "poppins-medium", 14, "#ffffff")
+        assert size > 0 and cv.im.getbbox() is not None
+
+
+def test_texto_con_triangulo_respeta_el_ancho_maximo():
+    cv = C.Cv(200, 30, 3)
+    used = cv.text((100, 15), "▲ +12.4 / 5 min", "poppins-medium", 30, "#ffffff", max_w=80)
+    assert used < 30
+
+
+def test_cambio_5_min_y_ultima_lectura_formatos():
+    assert format_change5(112, 104) == "▲ +8 / 5 min"
+    assert format_change5(78, 93) == "▼ -15 / 5 min"
+    assert format_change5(100, 100) == "= / 5 min"
+    assert format_change5(100, None) == "" and format_change5(None, 100) == ""
+    assert format_change5(120, 100, MMOL) == "▲ +1.1 / 5 min"
+    assert format_last(1, 108, 112) == "+4 · hace 1 min"
+    assert format_last(1, None, 112) == "hace 1 min"
+    assert format_last(14, 108, 112, with_delta=False) == "hace 14 min"
+    assert format_last(1, 108, 112, short=True) == "+4 · 1m"
+    assert format_last(2, 112, 112) == "= · hace 2 min"

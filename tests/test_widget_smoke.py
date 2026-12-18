@@ -452,3 +452,36 @@ def test_cambiar_y_guardar_caratula(widget_module):
     w.actions.put(("caratula", "clasica"))
     w._process_actions()
     assert w.caratula == "clasica" and load_settings()["caratula"] == "clasica"
+
+
+def test_cambio_5_min_en_caratulas_es_opcional(widget_module, monkeypatch):
+    from glucosa_settings import DEFAULTS
+    seen = []
+    real = widget_module.render_theme
+    monkeypatch.setattr(widget_module, "render_theme", lambda tid, ti, scale: (seen.append(ti), real(tid, ti, scale))[1])
+    st = F.State()
+    ts = datetime.now() - timedelta(minutes=1)
+    F.apply_reading(st, 180, types.SimpleNamespace(name="UP_SLOW"), ts - timedelta(minutes=5))
+    F.apply_reading(st, 187, types.SimpleNamespace(name="UP_SLOW"), ts)
+    off = widget_module.Widget(st, dict(DEFAULTS, caratula="hud", show_delta5=False))
+    off.refresh()
+    assert seen[-1].delta5 == ""
+    st = F.State()
+    ts = datetime.now() - timedelta(minutes=1)
+    F.apply_reading(st, 180, types.SimpleNamespace(name="UP_SLOW"), ts - timedelta(minutes=5))
+    F.apply_reading(st, 187, types.SimpleNamespace(name="UP_SLOW"), ts)
+    on = widget_module.Widget(st, dict(DEFAULTS, caratula="hud", show_delta5=True))
+    on.refresh()
+    assert seen[-1].delta5 == "▲ +7 / 5 min"
+    assert seen[-1].info == "+7 · hace 1 min"
+    assert seen[-1].value_text == "187"
+
+
+def test_dato_viejo_muestra_solo_la_antiguedad(widget_module, monkeypatch):
+    from glucosa_settings import DEFAULTS
+    seen = []
+    real = widget_module.render_theme
+    monkeypatch.setattr(widget_module, "render_theme", lambda tid, ti, scale: (seen.append(ti), real(tid, ti, scale))[1])
+    w = widget_module.Widget(make_state(value=110, age_min=15), dict(DEFAULTS, caratula="ecg", show_delta5=True))
+    w.refresh()
+    assert seen[-1].info == "hace 15 min" and seen[-1].zone == "stale"

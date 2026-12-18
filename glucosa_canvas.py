@@ -161,10 +161,13 @@ class Cv:
     # --- texto
     def text(self, xy, t, font, size, fill, anchor="mm", max_w=None, stroke=0, stroke_fill=None, tracking=0):
         """Dibuja texto. Si 'max_w' (en unidades de diseño) no alcanza, achica la letra.
+        Un ▲ o ▼ dentro del texto se dibuja como triángulo vectorial (las fuentes no lo traen).
         Devuelve el tamaño de letra usado (en unidades de diseño)."""
         t = str(t)
         if not t:
             return size
+        if "▲" in t or "▼" in t:
+            return self._text_con_triangulo(xy, t, font, size, fill, anchor, max_w, stroke, stroke_fill, tracking)
         px = self.k(size)
         f = get_font(font, px)
         if max_w:
@@ -184,6 +187,47 @@ class Cv:
         else:
             d.text((x, y), t, font=f, fill=rgba(fill), anchor=anchor, **kw)
         self._commit(layer)
+        return px / self.R
+
+    def _text_con_triangulo(self, xy, t, font, size, fill, anchor, max_w, stroke, stroke_fill, tracking):
+        import re
+        parts = [p for p in re.split("([▲▼])", t) if p != ""]
+        px = self.k(size)
+        guard = 0
+        while True:
+            f = get_font(font, px)
+            tri_w, gap = px * 0.62, px * 0.32
+            widths = [tri_w if p in "▲▼" else self._len(f, p, tracking) for p in parts]
+            total = sum(widths) + gap * sum(1 for p in parts if p in "▲▼" and len(parts) > 1)
+            if not max_w or total <= self.k(max_w) or px <= 6 or guard >= 40:
+                break
+            px *= 0.92
+            guard += 1
+        x = self.k(xy[0])
+        if anchor[0] == "m":
+            x -= total / 2
+        elif anchor[0] == "r":
+            x -= total
+        l, tp, r, bt = f.getbbox("+8", anchor="l" + anchor[1])
+        cy = self.k(xy[1]) + (tp + bt) / 2
+        for p, w in zip(parts, widths):
+            if p in "▲▼":
+                def tri(x0, wd, hh):
+                    if p == "▲":
+                        pts = [(x0 + wd / 2, cy - hh / 2), (x0 + wd, cy + hh / 2), (x0, cy + hh / 2)]
+                    else:
+                        pts = [(x0, cy - hh / 2), (x0 + wd, cy - hh / 2), (x0 + wd / 2, cy + hh / 2)]
+                    return [(a_ / self.R, b_ / self.R) for a_, b_ in pts]
+                h = px * 0.5
+                if stroke:
+                    g = self.k(stroke) * 1.2
+                    self.poly(tri(x - g, w + 2 * g, h + 2 * g), stroke_fill or "#000000")
+                self.poly(tri(x, w, h), fill)
+                x += w + gap
+            else:
+                self.text((x / self.R, self.k(xy[1]) / self.R), p, font, px / self.R, fill, anchor="l" + anchor[1],
+                          stroke=stroke, stroke_fill=stroke_fill, tracking=tracking)
+                x += w
         return px / self.R
 
     def _len(self, f, t, tracking):

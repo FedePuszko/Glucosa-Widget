@@ -4,7 +4,7 @@ Probar en Windows con el instalador de la pre-release. Lo principal: **el númer
 
 1. Instalar y abrir: debe verse la **Clásica** igual que en la 2.1.
 2. Menú del ícono → *Carátula*: probar las 24, una por una. En cada una revisar:
-   - el número es el correcto; la flecha apunta bien; aparece "+X (5 min)"; aparece "hace N min".
+   - el número es el correcto; la flecha apunta bien; aparece "+4 · hace 1 min". Con *Mostrar cambio 5 min* activado, arriba aparece "▲ +8 / 5 min" (o ▼ si baja).
    - se puede **arrastrar**; un clic corto abre el **panel**; clic derecho abre el menú.
    - no hay un contorno oscuro raro ni agujeros por donde se vea el escritorio (salvo *Solo número*, que es transparente a propósito).
    - la letra se ve bien (fuentes incluidas) y nada se corta.

@@ -67,7 +67,7 @@ Un clic corto sobre el widget (sin arrastrar) abre un panel con el valor actual,
 
 ### Carátulas
 
-Menú → *Carátula*: 24 diseños para elegir (más la *Clásica*, que es la de siempre). Todos muestran el valor, la flecha de tendencia, el **cambio a 5 minutos** y la antigüedad de la lectura, y con datos viejos se ven en gris. Cada carátula trae su propia forma, así que las opciones de forma, anillo, aviso visual y gráfico aplican solo a la Clásica.
+Menú → *Carátula*: 24 diseños para elegir (más la *Clásica*, que es la de siempre). Todos muestran el valor, la flecha de tendencia y la antigüedad de la lectura, y, si lo activás (menú → *Mostrar cambio 5 min*, opcional), el **cambio a 5 minutos** (`▲ +8 / 5 min`). Debajo siempre se lee el cambio de la última lectura y su antigüedad (`+4 · hace 1 min`); y con datos viejos se ven en gris. Cada carátula trae su propia forma, así que las opciones de forma, anillo, aviso visual y gráfico aplican solo a la Clásica.
 
 ![Carátulas](docs/img/caratulas.png)
 

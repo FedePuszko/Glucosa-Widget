@@ -22,7 +22,7 @@ from glucosa_obs import ObsFileWriter
 from glucosa_server import LocalServer
 from glucosa_services import Services
 from glucosa_stats import ZONES, merge_readings, stats_for_days, stats_for_hours
-from glucosa_units import MGDL, UNITS, format_delta, format_delta5, format_number, format_value
+from glucosa_units import MGDL, UNITS, format_change5, format_delta, format_last, format_number, format_value
 from glucosa_logic import (
     COLORS,
     HIGH,
@@ -855,7 +855,7 @@ class Widget:
             pystray.MenuItem("Mostrar / ocultar", put("toggle"), default=True),
             pystray.MenuItem("Estadísticas...", put("stats")),
             pystray.MenuItem(
-                "Mostrar cambio 5 min (carátula Clásica)", put("delta5"),
+                "Mostrar cambio 5 min", put("delta5"),
                 checked=lambda item: self.show_delta5,
             ),
             pystray.MenuItem(
@@ -904,7 +904,7 @@ class Widget:
 
         delta_var = tk.BooleanVar(value=self.show_delta5)
         menu.add_checkbutton(
-            label="Mostrar cambio 5 min (carátula Clásica)", variable=delta_var,
+            label="Mostrar cambio 5 min", variable=delta_var,
             command=self._toggle_delta5,
         )
 
@@ -1655,14 +1655,12 @@ class Widget:
                 else:
                     info_text = f"{error} · {int(age)} min"
             else:
-                diff_str = format_delta(prev_value, value, self.unit)
-                if self._short_info():
-                    info_text = f"{int(age)}m{diff_str}"
-                else:
-                    info_text = f"hace {int(age)} min{diff_str}"
+                # El cambio primero y el tiempo después ('+4 · hace 1 min'); con dato viejo solo el tiempo
+                info_text = format_last(age, prev_value, value, self.unit,
+                                        short=self._short_info(), with_delta=not stale)
 
             # Delta de 5 min (se calcula siempre, se muestra solo si está activado)
-            delta5_text = format_delta5(value, value_5min_ago, self.unit)
+            delta5_text = format_change5(value, value_5min_ago, self.unit)
 
             title = f"Glucemia: {value_text} {self.unit} {arrow} (hace {int(age)} min)".replace("  ", " ")
             if error_detail:
@@ -1682,7 +1680,7 @@ class Widget:
             zone = "none" if value is None else ("stale" if stale_now else zone_key(value))
             ti = ThemeInput(
                 value_text=value_text, arrow=arrow or "", zone=zone, color=color, value=value,
-                delta5=delta5_text, info=info_text, unit=self.unit,
+                delta5=delta5_text if self.show_delta5 else "", info=info_text, unit=self.unit,
                 history=tuple(history), now_ts=ts if value is not None else None,
             )
             drawn = self._draw_caratula(ti)
