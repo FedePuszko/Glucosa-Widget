@@ -7,44 +7,102 @@ Widget para el escritorio de Windows que muestra la glucemia en tiempo real a pa
 ## Qué hace
 
 - Ventana pequeña, sin bordes y siempre visible, que se puede arrastrar.
-- Muestra el valor en mg/dL, la flecha de tendencia y hace cuántos minutos es la lectura, con la diferencia respecto de la lectura anterior.
-- Si hay un problema (sin internet, cuenta bloqueada, límite de Abbott), lo explica en castellano debajo del valor. La última lectura sigue visible y se pone gris cuando pasan más de 10 minutos.
-- Descarta lecturas imposibles (fuera de 20 a 600 mg/dL): en ese caso conserva la última lectura válida en lugar de mostrar un número erróneo.
+- Muestra el valor, la flecha de tendencia y hace cuántos minutos es la lectura, con la diferencia respecto de la lectura anterior.
 - El color cambia según el rango (muy bajo, bajo, en rango, alto, muy alto) y se pone gris si el dato tiene más de 10 minutos.
+- Si hay un problema (sin internet, cuenta bloqueada, límite de Abbott), lo explica en castellano debajo del valor. La última lectura sigue visible con su antigüedad.
+- Descarta lecturas imposibles (fuera de 20 a 600 mg/dL): en ese caso conserva la última lectura válida en lugar de mostrar un número erróneo.
 - Ícono en la bandeja junto a la hora, con el número y el mismo color.
 - Pide el email y la contraseña la primera vez y los guarda en el Administrador de credenciales de Windows.
-- **Tres formas:** cuadrado, redondo y *píldora* (compacta, una sola línea).
-- **Formas dibujadas con suavizado:** el aro del widget redondo y de la píldora se ve parejo, sin los escalones de antes.
-- **Gráfico de tendencia** (opcional, forma cuadrada): últimas 3 horas con la banda del rango 70-180 y el último punto del color actual. Se completa al iniciar con las lecturas de las últimas horas que entrega LibreLinkUp, y después con cada lectura nueva. Si hay un hueco de más de 20 minutos sin datos, la línea se corta (no se inventa nada entre medio).
-- **Unidad:** mg/dL o mmol/L (menú → Unidad). Solo cambia lo que se muestra: todo el cálculo interno sigue en mg/dL.
-- **Historial local:** guarda una lectura cada 5 minutos como máximo, 90 días, en `%APPDATA%\GlucosaWidget\history.jsonl`. Es solo local (no se envía a ningún lado). Se puede apagar (*Guardar historial local*) y borrar (*Borrar historial...*).
-- **Estadísticas** (menú → Estadísticas...): 24 h, 7, 14, 30 y 90 días. Promedio, desvío, variabilidad (CV), GMI estimado, mínimo y máximo, y tiempo en cada rango (muy bajo < 54, bajo 54-69, en rango 70-180, alto 181-250, muy alto > 250). Los promedios y porcentajes se ponderan por tiempo y un hueco de más de 15 minutos no cuenta como si hubiera datos. Es informativo: no reemplaza los reportes de tu equipo de salud.
-- **Anillo de rangos** (menú → *Anillo de rangos*, forma redonda): aro con las zonas de color y un punto que marca la glucemia actual.
-- **Aviso visual** (menú → *Aviso visual*): borde de color y franja con texto cuando la glucemia está baja, muy baja o muy alta (mismos umbrales que las alertas). Apagado por defecto.
-- **Panel al hacer clic**: un clic (sin arrastrar) abre un panel con el gráfico de 3, 6, 12 o 24 h y las estadísticas del período. Se apaga en el menú (*Abrir el panel al hacer clic*).
-- **Modo juego** (menú → Forma → *Modo juego*): solo el número con contorno; los clics atraviesan el widget. Para volver, usá el menú del ícono de la bandeja (junto al reloj) → Forma.
-- **Alertas** (apagadas por defecto): aviso de Windows y sonido para glucemia *muy baja* (< 54), *baja* (< 70), *alta* (> 250) y *sin datos* (más de 20 minutos sin lectura). Los avisos se repiten mientras la condición sigue (muy baja cada 5 min, baja cada 15, alta cada 60, sin datos cada 30) y se rearman al recuperarse. Se pueden silenciar 30 min, 1 h o 2 h, pero **la alerta de muy baja nunca se silencia**. Un aviso urgente trae el widget de vuelta si estaba oculto. Los umbrales se cambian en `config.json` (`alert_urgent_low`, `alert_low`, `alert_high`, `alert_stale_minutes`, en mg/dL).
-
-> **Las alertas son un complemento, no un dispositivo médico.** No reemplazan las alarmas del sensor ni de la app oficial. Dependen de tu PC encendida, de internet y de que LibreLinkUp entregue datos a tiempo.
-- **Servidor local para OBS** (opcional, apagado por defecto): una página en `http://127.0.0.1:8765/` que muestra tu glucemia, pensada para una fuente *Navegador* de OBS con fondo transparente. Escucha **solo en tu PC** (127.0.0.1), solo responde a lecturas (GET) y rechaza pedidos cuyo encabezado `Host` no sea el propio. Mientras esté activo, cualquier programa de tu computadora puede leer tu glucemia. Parámetros del overlay: `?theme=transparent|dark|light&size=96&unit=mg/dL|mmol/L`. También ofrece `/api/current`, `/api/history?hours=3` y `/api/stats?days=7` en JSON.
-- **Archivo de texto para OBS** (opcional): escribe `%APPDATA%\GlucosaWidget\glucosa_obs.txt` con por ejemplo `112 ↗` (fuente *Texto → Leer desde archivo*). La plantilla se cambia en `config.json` (`obs_template`, con `$value $arrow $unit $age $delta`). Si el dato tiene más de 10 minutos, escribe `--`.
-- **Discord** (opcional, apagado por defecto): envía a un canal, mediante un *webhook*, las alertas y/o un mensaje de estado cada 15 min a 2 h. Podés elegir si el mensaje incluye el valor. Se prende y se apaga cuando quieras con *Enviar a Discord* en el menú, sin perder la dirección guardada. La dirección del webhook se guarda en el Administrador de credenciales de Windows (no en `config.json` ni en el log). Los mensajes nunca mencionan a nadie. **Lo que se envíe lo puede leer cualquiera con acceso al canal y queda guardado en Discord: usá un canal privado.** Un fallo de envío pausa el reenvío 5 minutos y nunca afecta al widget.
-- Recuerda la posición, la forma, el tema y las opciones entre usos.
-- Se adapta a pantallas con escala de Windows de 125 %, 150 %, etc.
-- Solo permite una copia abierta a la vez.
-- Menú (click derecho sobre el widget o sobre el ícono de la bandeja):
-  - Ocultar / mostrar el widget
-  - Mostrar cambio en 5 minutos (opcional, apagado al iniciar)
-  - Forma: cuadrado o redondo
-  - Tema claro / oscuro
-  - Abrir la carpeta de datos y log
-  - Cambiar credenciales
-  - Salir
-
-## Ejemplos
+- Recuerda la posición, la forma, el tema y las opciones entre usos. Se adapta a pantallas con escala de Windows de 125 %, 150 %, etc. Solo permite una copia abierta a la vez.
 
 ![Flechas de tendencia](docs/ejemplo_flechas.png)
 ![Colores según el rango](docs/ejemplo_rangos.png)
+
+> **Principio de diseño:** todo lo que se agregó desde la v1.0 es **solo visual o complementario**. Ninguna función modifica el valor que se lee de LibreLinkUp ni su cálculo. Cada versión se publica por separado en [Releases](https://github.com/FedePuszko/Glucosa-Widget/releases), así que siempre se puede volver a una anterior.
+
+## Novedades desde la v1.0
+
+| Versión | Tema | Qué trae |
+|---|---|---|
+| **1.1** | Confiable | Menos fallas y mejor recuperación ante errores de red, de cuenta o de Abbott; ajustes guardados entre usos; tests automáticos antes de cada publicación |
+| **1.2** | Se ve mejor | Forma píldora, formas con suavizado, gráfico de tendencia de 3 h |
+| **1.3** | Útil | mmol/L, historial local, estadísticas, alertas |
+| **2.0** | Conectado | Overlay para OBS, archivo de texto para OBS, avisos a Discord |
+| **2.1** | Más información | Panel con clic, anillo de rangos, aviso visual, modo juego |
+
+La lista completa está en el [CHANGELOG](CHANGELOG.md).
+
+*Las imágenes de esta página se generaron con el mismo código de dibujo del widget y datos de ejemplo; los esquemas de OBS, Discord y Windows son ilustraciones.*
+
+### Formas y apariencia
+
+Hay cuatro formas (menú → *Forma*) y dos temas (claro y oscuro).
+
+| Cuadrado | Redondo | Píldora |
+|:---:|:---:|:---:|
+| ![Cuadrado](docs/img/widget-cuadrado.png) | ![Redondo](docs/img/widget-redondo.png) | ![Píldora](docs/img/widget-pildora.png) |
+
+- **Gráfico de tendencia** (opcional, forma cuadrada): las últimas 3 horas, con la banda del rango 70-180 y el último punto del color actual. Si hay un hueco de más de 20 minutos sin datos, la línea se corta: no se inventa nada entre medio.
+
+  ![Gráfico](docs/img/widget-grafico.png)
+
+- **Mostrar cambio en 5 minutos**: la diferencia respecto de hace 5 minutos (opcional).
+- **Unidad:** mg/dL o mmol/L (menú → *Unidad*). Solo cambia lo que se muestra; el cálculo interno sigue en mg/dL.
+
+### Panel al hacer clic
+
+Un clic corto sobre el widget (sin arrastrar) abre un panel con el valor actual, el gráfico de **3, 6, 12 o 24 horas** y las estadísticas de ese período: tiempo en rango, promedio, GMI estimado y variabilidad. Se cierra con otro clic y se apaga en el menú (*Abrir el panel al hacer clic*).
+
+![Panel](docs/img/panel-detalle.png)
+
+### Anillo de rangos y aviso visual
+
+- **Anillo de rangos** (forma redonda, menú → *Anillo de rangos*): un aro con las zonas de color (muy bajo, bajo, en rango, alto, muy alto) y un punto que marca dónde está la glucemia ahora.
+
+  ![Anillo](docs/img/widget-anillo.png)
+
+- **Aviso visual** (menú → *Aviso visual*): cuando la glucemia está baja, muy baja o muy alta, el widget cambia el borde de color y, en la forma cuadrada, muestra una franja con texto (por ejemplo "Baja y bajando rápido"). Usa los mismos umbrales que las alertas y no se muestra con datos viejos. Apagado por defecto.
+
+  ![Aviso visual](docs/img/widget-aviso-visual.png)
+
+### Modo juego
+
+Menú → *Forma* → *Modo juego*: solo el número con contorno, sobre lo que tengas abierto, y **los clics atraviesan el widget**, así que no estorba. Como no se puede tocar con el mouse, para cambiar de forma o salir del modo usá el menú del ícono de la bandeja (junto al reloj) → *Forma*.
+
+![Modo juego](docs/img/widget-modo-juego.png)
+
+### Historial y estadísticas
+
+- **Historial local:** guarda una lectura cada 5 minutos como máximo, durante 90 días, en `%APPDATA%\GlucosaWidget\history.jsonl`. Es solo local: no se envía a ningún lado. Se puede apagar (*Guardar historial local*) y borrar (*Borrar historial...*).
+- **Estadísticas** (menú → *Estadísticas...*): 24 h, 7, 14, 30 y 90 días. Promedio, desvío, variabilidad (CV), GMI estimado, mínimo y máximo, y tiempo en cada rango (muy bajo < 54, bajo 54-69, en rango 70-180, alto 181-250, muy alto > 250). Los promedios y porcentajes se ponderan por tiempo y un hueco de más de 15 minutos no cuenta como si hubiera datos. Es informativo: no reemplaza los reportes de tu equipo de salud.
+
+![Estadísticas](docs/img/estadisticas.png)
+
+### Alertas
+
+Apagadas por defecto (menú → *Alertas* → *Activar alertas*; la primera vez pide confirmación). Aviso de Windows y sonido para glucemia *muy baja* (< 54), *baja* (< 70), *alta* (> 250) y *sin datos* (más de 20 minutos sin lectura). Los avisos se repiten mientras la condición sigue (muy baja cada 5 min, baja cada 15, alta cada 60, sin datos cada 30) y se rearman al recuperarse. Se pueden silenciar 30 min, 1 h o 2 h, pero **la alerta de muy baja nunca se silencia**. Un aviso urgente trae el widget de vuelta si estaba oculto. *Probar un aviso* sirve para ver cómo se ve y suena. Los umbrales se cambian en `config.json` (`alert_urgent_low`, `alert_low`, `alert_high`, `alert_stale_minutes`, en mg/dL).
+
+![Alerta](docs/img/alerta-windows.png)
+
+> **Las alertas son un complemento, no un dispositivo médico.** No reemplazan las alarmas del sensor ni de la app oficial. Dependen de tu PC encendida, de internet y de que LibreLinkUp entregue datos a tiempo.
+
+### OBS y Discord (opcionales, apagados por defecto)
+
+Estas funciones están en el menú → *OBS y Discord* y **no se activan solas**.
+
+- **Overlay para OBS:** una página local que muestra tu glucemia, pensada para una fuente *Navegador* de OBS con fondo transparente. Escucha **solo en tu PC** (127.0.0.1) y solo responde a lecturas. También hay un **archivo de texto** para quien prefiera una fuente de texto. 👉 **[Manual de OBS](docs/MANUAL_OBS.md)**
+
+  ![Overlay en OBS](docs/img/obs-overlay.png)
+
+- **Discord:** envía a un canal, mediante un *webhook*, las alertas y/o un mensaje de estado cada 15 min a 2 h. Se prende y se apaga cuando quieras sin perder la configuración. 👉 **[Manual de Discord](docs/MANUAL_DISCORD.md)**
+
+  ![Mensaje en Discord](docs/img/discord-mensaje.png)
+
+### Menú
+
+Click derecho sobre el widget o sobre el ícono de la bandeja. El click izquierdo en el ícono muestra u oculta el widget.
+
+![Menú](docs/img/menu-bandeja.png)
 
 ## Requisitos
 
