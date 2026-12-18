@@ -94,7 +94,7 @@ Estas funciones están en el menú → *OBS y Discord* y **no se activan solas**
 
   ![Overlay en OBS](docs/img/obs-overlay.png)
 
-- **Discord:** envía a un canal, mediante un *webhook*, las alertas y/o un mensaje de estado cada 15 min a 2 h. Se prende y se apaga cuando quieras sin perder la configuración. 👉 **[Manual de Discord](docs/MANUAL_DISCORD.md)**
+- **Discord:** envía a un canal, mediante un *webhook*, las alertas y/o un mensaje de estado cada 15 min a 2 h. Se prende y se apaga cuando quieras sin perder la configuración. 👉 **[Manual de Discord](docs/MANUAL_DISCORD.md)** ([versión en PDF](docs/MANUAL_DISCORD.pdf))
 
   ![Mensaje en Discord](docs/img/discord-mensaje.png)
 
